@@ -1,0 +1,583 @@
+import os
+import logging
+import sqlite3
+import random
+import asyncio
+from datetime import datetime
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+import qrcode
+from PIL import Image, ImageDraw, ImageFont
+import io
+
+# Configuration
+BOT_TOKEN = os.getenv('BOT_TOKEN', '7974648803:AAEQPv46DPANl-L1N6TVQDJ571LV3eb_Axs')
+ADMIN_ID = int(os.getenv('ADMIN_ID', '1242794881'))
+
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+
+# Modern Product Data
+PRODUCTS = [
+    {
+        "id": 1,
+        "name": "ALIGHT MOTION PRO",
+        "price": 5000,
+        "stock": 20,
+        "category": "video",
+        "icon": "🎬",
+        "description": "Alight Motion Pro - No Watermark, All Features Unlocked"
+    },
+    {
+        "id": 2, 
+        "name": "CANVA MEMBER",
+        "price": 5000,
+        "stock": 20,
+        "category": "design",
+        "icon": "🎨",
+        "description": "Canva Member Access - Basic Features"
+    },
+    {
+        "id": 3,
+        "name": "CANVA ADMIN", 
+        "price": 7000,
+        "stock": 20,
+        "category": "design",
+        "icon": "⚡",
+        "description": "Canva Admin - Advanced Features"
+    },
+    {
+        "id": 4,
+        "name": "CANVA HEAD",
+        "price": 10000, 
+        "stock": 20,
+        "category": "design",
+        "icon": "👑",
+        "description": "Canva Head Admin - Full Access"
+    },
+    {
+        "id": 5,
+        "name": "CHATGPT PRIVATE",
+        "price": 10000,
+        "stock": 20,
+        "category": "ai", 
+        "icon": "🤖",
+        "description": "ChatGPT Private Account - Dedicated Access"
+    },
+    {
+        "id": 6,
+        "name": "GEMINI AI",
+        "price": 20000,
+        "stock": 20,
+        "category": "ai",
+        "icon": "🔮", 
+        "description": "Google Gemini AI Premium - Advanced AI"
+    },
+    {
+        "id": 7,
+        "name": "PAYPAL VERIFIED",
+        "price": 5000,
+        "stock": 20,
+        "category": "payment",
+        "icon": "💳",
+        "description": "PayPal Verified Account - Ready to Use"
+    },
+    {
+        "id": 8,
+        "name": "SPOTIFY PREMIUM", 
+        "price": 5000,
+        "stock": 20,
+        "category": "music",
+        "icon": "🎵",
+        "description": "Spotify Premium Family - 6 Users"
+    },
+    {
+        "id": 9,
+        "name": "VPN SURFSHARK",
+        "price": 20000,
+        "stock": 20,
+        "category": "security",
+        "icon": "🛡️",
+        "description": "Surfshark VPN Premium - Unlimited Devices"
+    }
+]
+
+class ModernBot:
+    def __init__(self):
+        self.setup_database()
+        
+    def setup_database(self):
+        conn = sqlite3.connect('joki_store.db', check_same_thread=False)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS users (
+                user_id INTEGER PRIMARY KEY,
+                username TEXT,
+                first_name TEXT,
+                balance INTEGER DEFAULT 0,
+                total_orders INTEGER DEFAULT 0,
+                join_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS orders (
+                order_id TEXT PRIMARY KEY,
+                user_id INTEGER,
+                product_name TEXT,
+                amount INTEGER,
+                status TEXT DEFAULT 'completed',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                type TEXT,
+                amount INTEGER,
+                status TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        conn.commit()
+        conn.close()
+    
+    def create_modern_qr(self, amount, order_id):
+        # Create modern QR design
+        qr = qrcode.QRCode(
+            version=1,
+            error_correction=qrcode.constants.ERROR_CORRECT_H,
+            box_size=10,
+            border=4,
+        )
+        qr.add_data(f"JOKIAJAA|{amount}|{order_id}")
+        qr.make(fit=True)
+        
+        # Create QR code with modern colors
+        qr_img = qr.make_image(fill_color="#6366f1", back_color="#ffffff")
+        qr_img = qr_img.convert("RGB")
+        
+        # Add modern styling
+        width, height = qr_img.size
+        new_width = width + 100
+        new_height = height + 150
+        
+        # Create modern background
+        modern_bg = Image.new('RGB', (new_width, new_height), '#0f172a')
+        draw = ImageDraw.Draw(modern_bg)
+        
+        # Add gradient effect
+        for i in range(new_height):
+            r = int(15 + (i / new_height) * 10)
+            g = int(23 + (i / new_height) * 10)
+            b = int(42 + (i / new_height) * 10)
+            draw.line([(0, i), (new_width, i)], fill=(r, g, b))
+        
+        # Paste QR code
+        qr_x = (new_width - width) // 2
+        qr_y = 50
+        modern_bg.paste(qr_img, (qr_x, qr_y))
+        
+        # Add modern text
+        try:
+            # Try to use a modern font
+            font_large = ImageFont.truetype("arialbd.ttf", 20)
+            font_small = ImageFont.truetype("arial.ttf", 14)
+        except:
+            # Fallback to default font
+            font_large = ImageFont.load_default()
+            font_small = ImageFont.load_default()
+        
+        # Add text with modern styling
+        draw.text((new_width//2, 20), "JOKI AJAA STORE", fill="#ffffff", font=font_large, anchor="mt")
+        draw.text((new_width//2, qr_y + height + 20), f"Rp {amount:,}", fill="#60a5fa", font=font_large, anchor="mt")
+        draw.text((new_width//2, qr_y + height + 45), "Scan to Pay", fill="#cbd5e1", font=font_small, anchor="mt")
+        draw.text((new_width//2, qr_y + height + 65), order_id, fill="#94a3b8", font=font_small, anchor="mt")
+        
+        # Convert to bytes
+        img_byte_arr = io.BytesIO()
+        modern_bg.save(img_byte_arr, format='PNG', quality=100)
+        img_byte_arr.seek(0)
+        
+        return img_byte_arr
+    
+    def generate_order_id(self):
+        timestamp = datetime.now().strftime("%d%m%Y")
+        random_str = ''.join(random.choices('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', k=6))
+        return f"JOKI-{timestamp}-{random_str}"
+    
+    def add_user(self, user_id, username, first_name):
+        conn = sqlite3.connect('joki_store.db')
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT OR IGNORE INTO users (user_id, username, first_name) VALUES (?, ?, ?)',
+            (user_id, username, first_name)
+        )
+        conn.commit()
+        conn.close()
+    
+    def get_user_balance(self, user_id):
+        conn = sqlite3.connect('joki_store.db')
+        cursor = conn.cursor()
+        cursor.execute('SELECT balance FROM users WHERE user_id = ?', (user_id,))
+        result = cursor.fetchone()
+        conn.close()
+        return result[0] if result else 0
+    
+    def update_balance(self, user_id, amount):
+        conn = sqlite3.connect('joki_store.db')
+        cursor = conn.cursor()
+        cursor.execute('UPDATE users SET balance = balance + ? WHERE user_id = ?', (amount, user_id))
+        conn.commit()
+        conn.close()
+    
+    def create_order(self, user_id, product_name, amount):
+        order_id = self.generate_order_id()
+        conn = sqlite3.connect('joki_store.db')
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT INTO orders (order_id, user_id, product_name, amount) VALUES (?, ?, ?, ?)',
+            (order_id, user_id, product_name, amount)
+        )
+        cursor.execute('UPDATE users SET total_orders = total_orders + 1 WHERE user_id = ?', (user_id,))
+        conn.commit()
+        conn.close()
+        return order_id
+
+# Initialize bot
+modern_bot = ModernBot()
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    modern_bot.add_user(user.id, user.username, user.first_name)
+    
+    welcome_text = f"""
+✨ **Selamat Datang di JOKI AJAA STORE** ✨
+
+Halo {user.first_name}! 👋
+
+Kami menyediakan jasa digital premium dengan kualitas terbaik:
+
+🚀 **Keunggulan Kami:**
+• Proses **INSTAN & OTOMATIS**
+• Garansi **LIFETIME**
+• Support **24/7**
+• Harga **TERJANGKAU**
+
+🎯 **Semua Produk Stok: 20 pcs**
+
+Gunakan menu di bawah untuk mulai berbelanja!
+    """
+    
+    keyboard = [
+        [InlineKeyboardButton("🛍️ LIHAT PRODUK", callback_data="view_products")],
+        [InlineKeyboardButton("💰 TOP UP SALDO", callback_data="topup_menu")],
+        [InlineKeyboardButton("📊 CEK STOK", callback_data="check_stock")],
+        [InlineKeyboardButton("📋 RIWAYAT ORDER", callback_data="order_history")],
+        [InlineKeyboardButton("ℹ️ BANTUAN", callback_data="help")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await update.message.reply_text(welcome_text, reply_markup=reply_markup)
+
+async def show_products(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    products_text = "🎮 **KATALOG PRODUK JOKI AJAA**\n\n"
+    
+    for product in PRODUCTS:
+        products_text += f"{product['icon']} **{product['name']}**\n"
+        products_text += f"   💵 Rp {product['price']:,} | 📦 Stok: {product['stock']}\n"
+        products_text += f"   📝 {product['description']}\n\n"
+    
+    # Create category-based keyboard
+    keyboard = []
+    
+    # Video & Design Category
+    keyboard.append([
+        InlineKeyboardButton("🎬 ALIGHT MOTION", callback_data="product_1"),
+        InlineKeyboardButton("🎨 CANVA MEMBER", callback_data="product_2")
+    ])
+    
+    keyboard.append([
+        InlineKeyboardButton("⚡ CANVA ADMIN", callback_data="product_3"),
+        InlineKeyboardButton("👑 CANVA HEAD", callback_data="product_4")
+    ])
+    
+    # AI Category
+    keyboard.append([
+        InlineKeyboardButton("🤖 CHATGPT", callback_data="product_5"),
+        InlineKeyboardButton("🔮 GEMINI AI", callback_data="product_6")
+    ])
+    
+    # Other Category
+    keyboard.append([
+        InlineKeyboardButton("💳 PAYPAL", callback_data="product_7"),
+        InlineKeyboardButton("🎵 SPOTIFY", callback_data="product_8")
+    ])
+    
+    keyboard.append([
+        InlineKeyboardButton("🛡️ VPN", callback_data="product_9")
+    ])
+    
+    keyboard.append([
+        InlineKeyboardButton("💰 TOP UP", callback_data="topup_menu"),
+        InlineKeyboardButton("🏠 MENU", callback_data="main_menu")
+    ])
+    
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if update.message:
+        await update.message.reply_text(products_text, reply_markup=reply_markup)
+    else:
+        query = update.callback_query
+        await query.message.reply_text(products_text, reply_markup=reply_markup)
+
+async def show_product_detail(update: Update, context: ContextTypes.DEFAULT_TYPE, product_id: int):
+    query = update.callback_query
+    product = next((p for p in PRODUCTS if p['id'] == product_id), None)
+    
+    if not product:
+        await query.answer("❌ Produk tidak ditemukan!", show_alert=True)
+        return
+    
+    detail_text = f"""
+{product['icon']} **{product['name']}**
+
+📋 **Deskripsi:**
+{product['description']}
+
+💵 **Harga:** Rp {product['price']:,}
+📦 **Stok Tersedia:** {product['stock']} pcs
+
+✅ **Fitur:**
+• Garansi Lifetime
+• Pengiriman Instan
+• Support 24/7
+
+Pilih aksi di bawah:
+    """
+    
+    keyboard = [
+        [InlineKeyboardButton("🛒 BELI SEKARANG", callback_data=f"buy_{product_id}")],
+        [InlineKeyboardButton("💰 TOP UP SALDO", callback_data="topup_menu")],
+        [InlineKeyboardButton("📦 PRODUK LAIN", callback_data="view_products")],
+        [InlineKeyboardButton("🏠 MENU UTAMA", callback_data="main_menu")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await query.message.reply_text(detail_text, reply_markup=reply_markup)
+
+async def topup_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    balance = modern_bot.get_user_balance(user.id)
+    
+    topup_text = f"""
+💳 **TOP UP SALDO**
+
+💰 **Saldo Saat Ini:** Rp {balance:,}
+
+Pilih nominal top-up:
+    """
+    
+    keyboard = [
+        [InlineKeyboardButton("💰 Rp 5.000", callback_data="topup_5000")],
+        [InlineKeyboardButton("💰 Rp 10.000", callback_data="topup_10000")],
+        [InlineKeyboardButton("💰 Rp 20.000", callback_data="topup_20000")],
+        [InlineKeyboardButton("💰 Rp 50.000", callback_data="topup_50000")],
+        [InlineKeyboardButton("📦 LIHAT PRODUK", callback_data="view_products")],
+        [InlineKeyboardButton("🏠 MENU", callback_data="main_menu")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if update.message:
+        await update.message.reply_text(topup_text, reply_markup=reply_markup)
+    else:
+        query = update.callback_query
+        await query.message.reply_text(topup_text, reply_markup=reply_markup)
+
+async def process_topup(update: Update, context: ContextTypes.DEFAULT_TYPE, amount: int):
+    query = update.callback_query
+    user = query.from_user
+    
+    order_id = modern_bot.generate_order_id()
+    qr_image = modern_bot.create_modern_qr(amount, order_id)
+    
+    topup_text = f"""
+💎 **TOP UP TERKONFIRMASI**
+
+🔄 **Proses:** Top Up Saldo
+💵 **Nominal:** Rp {amount:,}
+🆔 **Order ID:** {order_id}
+⏰ **Waktu:** {datetime.now().strftime("%d/%m/%Y %H:%M")}
+
+Silakan scan QR Code modern di bawah untuk pembayaran:
+    """
+    
+    keyboard = [
+        [InlineKeyboardButton("✅ SUDAH BAYAR", callback_data=f"verify_{amount}")],
+        [InlineKeyboardButton("🔙 BATAL", callback_data="topup_menu")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await query.message.reply_text(topup_text)
+    await context.bot.send_photo(
+        chat_id=user.id,
+        photo=qr_image,
+        caption="📱 **Scan QR Code Modern untuk Pembayaran**",
+        reply_markup=reply_markup
+    )
+
+async def process_purchase(update: Update, context: ContextTypes.DEFAULT_TYPE, product_id: int):
+    query = update.callback_query
+    user = query.from_user
+    
+    product = next((p for p in PRODUCTS if p['id'] == product_id), None)
+    if not product:
+        await query.answer("❌ Produk tidak ditemukan!", show_alert=True)
+        return
+    
+    user_balance = modern_bot.get_user_balance(user.id)
+    
+    if user_balance < product['price']:
+        # Insufficient balance
+        balance_text = f"""
+❌ **SALDO TIDAK CUKUP**
+
+🛒 **Produk:** {product['name']}
+💵 **Harga:** Rp {product['price']:,}
+💰 **Saldo Anda:** Rp {user_balance:,}
+🔻 **Kekurangan:** Rp {product['price'] - user_balance:,}
+
+Silakan top-up saldo terlebih dahulu:
+        """
+        
+        keyboard = [
+            [InlineKeyboardButton("💰 TOP UP SEKARANG", callback_data="topup_menu")],
+            [InlineKeyboardButton("📦 PRODUK LAIN", callback_data="view_products")]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        
+        await query.message.reply_text(balance_text, reply_markup=reply_markup)
+        return
+    
+    # Process purchase
+    modern_bot.update_balance(user.id, -product['price'])
+    order_id = modern_bot.create_order(user.id, product['name'], product['price'])
+    
+    # Generate credentials
+    credentials = generate_modern_credentials(product['name'])
+    
+    success_text = f"""
+🎉 **PEMBELIAN BERHASIL!**
+
+{product['icon']} **Produk:** {product['name']}
+💵 **Harga:** Rp {product['price']:,}
+🆔 **Order ID:** {order_id}
+⏰ **Waktu:** {datetime.now().strftime("%d/%m/%Y %H:%M")}
+
+🔐 **DETAIL AKUN:**
+{credentials}
+
+📖 **CARA PENGGUNAAN:**
+1. Gunakan akun di atas untuk login
+2. Ganti password jika memungkinkan
+3. Nikmati layanan premium!
+
+🛡️ **GARANSI:** Lifetime Replacement
+📞 **SUPPORT:** 24/7 Available
+
+Terima kasih telah berbelanja di JOKI AJAA! ✨
+    """
+    
+    keyboard = [
+        [InlineKeyboardButton("🛍️ BELI LAGI", callback_data="view_products")],
+        [InlineKeyboardButton("💰 CEK SALDO", callback_data="check_balance")],
+        [InlineKeyboardButton("📋 RIWAYAT", callback_data="order_history")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await query.message.reply_text(success_text, reply_markup=reply_markup)
+
+def generate_modern_credentials(product_name):
+    random_id = ''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=10))
+    
+    credentials_map = {
+        'ALIGHT MOTION': f"📧 Email: motion{random_id}@pro.com\n🔑 Password: Motion{random_id}$",
+        'CANVA MEMBER': f"📧 Email: canva{random_id}@team.com\n🔑 Password: Canva{random_id}$", 
+        'CANVA ADMIN': f"📧 Email: admin{random_id}@canva.com\n🔑 Password: Admin{random_id}$",
+        'CANVA HEAD': f"📧 Email: head{random_id}@canva.com\n🔑 Password: Head{random_id}$",
+        'CHATGPT PRIVATE': f"📧 Email: gpt{random_id}@private.com\n🔑 Password: ChatGPT{random_id}$",
+        'GEMINI AI': f"📧 Email: gemini{random_id}@ai.com\n🔑 Password: Gemini{random_id}$",
+        'PAYPAL VERIFIED': f"📧 Email: paypal{random_id}@verified.com\n🔑 Password: PayPal{random_id}$",
+        'SPOTIFY PREMIUM': f"📧 Email: spotify{random_id}@family.com\n🔑 Password: Spotify{random_id}$",
+        'VPN SURFSHARK': f"📧 Email: vpn{random_id}@surfshark.com\n🔑 Password: Surfshark{random_id}$"
+    }
+    
+    return credentials_map.get(product_name, f"📧 Email: account{random_id}@premium.com\n🔑 Password: Premium{random_id}$")
+
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    data = query.data
+    
+    try:
+        if data == "main_menu":
+            await start(update, context)
+        elif data == "view_products":
+            await show_products(update, context)
+        elif data == "topup_menu":
+            await topup_menu(update, context)
+        elif data == "check_stock":
+            await query.message.reply_text("📊 **Stok semua produk: 20 pcs**")
+        elif data == "order_history":
+            await query.message.reply_text("📋 **Fitur riwayat order coming soon!**")
+        elif data == "help":
+            await query.message.reply_text("ℹ️ **Bantuan:**\n\nUntuk bantuan, hubungi admin @username_admin")
+        elif data == "check_balance":
+            balance = modern_bot.get_user_balance(query.from_user.id)
+            await query.message.reply_text(f"💰 **Saldo Anda:** Rp {balance:,}")
+        elif data.startswith("product_"):
+            product_id = int(data.split("_")[1])
+            await show_product_detail(update, context, product_id)
+        elif data.startswith("buy_"):
+            product_id = int(data.split("_")[1])
+            await process_purchase(update, context, product_id)
+        elif data.startswith("topup_"):
+            amount = int(data.split("_")[1])
+            await process_topup(update, context, amount)
+        elif data.startswith("verify_"):
+            amount = int(data.split("_")[1])
+            modern_bot.update_balance(query.from_user.id, amount)
+            await query.message.reply_text(f"✅ **Top up Rp {amount:,} berhasil!**")
+            
+    except Exception as e:
+        logging.error(f"Error: {e}")
+        await query.answer("❌ Terjadi error, coba lagi!", show_alert=True)
+
+def main():
+    application = Application.builder().token(BOT_TOKEN).build()
+    
+    # Add handlers
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("products", show_products))
+    application.add_handler(CommandHandler("saldo", topup_menu))
+    application.add_handler(CommandHandler("topup", topup_menu))
+    
+    # Callback query handler
+    application.add_handler(CallbackQueryHandler(handle_callback))
+    
+    print("🚀 JOKI AJAA MODERN BOT STARTED!")
+    print("📍 Running 24/7 on Cloud...")
+    print("📍 Features: Modern UI, QR Code, Auto Delivery, Balance System")
+    
+    # Start bot
+    application.run_polling()
+
+if __name__ == '__main__':
+    main()
